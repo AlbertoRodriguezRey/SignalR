@@ -1,0 +1,227 @@
+﻿@page
+@model SignalR.Pages.IndexModel
+@{
+    ViewData["Title"] = "SignalR - Comunicación en Tiempo Real";
+}
+
+<div class="container mt-4">
+    <div class="text-center mb-5">
+        <h1 class="display-4">🔌 SignalR</h1>
+        <p class="lead">Comunicación en Tiempo Real para .NET</p>
+    </div>
+
+    <!-- ¿Qué es SignalR? -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">¿Qué es SignalR?</h4>
+        </div>
+        <div class="card-body">
+            <p>SignalR es una librería de ASP.NET Core que permite <strong>comunicación bidireccional en tiempo real</strong> entre servidor y clientes.</p>
+            <div class="row text-center mt-4">
+                <div class="col-md-4">
+                    <div class="p-3 border rounded">
+                        <h1>📤</h1>
+                        <h5>Server Push</h5>
+                        <p class="text-muted small">El servidor envía datos a los clientes sin que estos lo soliciten</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 border rounded">
+                        <h1>🔄</h1>
+                        <h5>Bidireccional</h5>
+                        <p class="text-muted small">Cliente y servidor pueden invocar métodos mutuamente</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 border rounded">
+                        <h1>⚡</h1>
+                        <h5>Tiempo Real</h5>
+                        <p class="text-muted small">Sin polling, sin delays, conexión persistente</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Comparativa con tecnologías conocidas -->
+    <div class="card mb-4">
+        <div class="card-header bg-dark text-white">
+            <h4 class="mb-0">📊 ¿Cómo se diferencia de lo que ya conoces?</h4>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-striped mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Tecnología</th>
+                        <th>Modelo de Comunicación</th>
+                        <th>SignalR Aporta...</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>ASP.NET Core MVC</strong></td>
+                        <td>Request/Response - El cliente pide, el servidor responde</td>
+                        <td>✅ El servidor puede enviar datos <em>sin</em> que el cliente pida</td>
+                    </tr>
+                    <tr>
+                        <td><strong>ADO.NET / Entity Framework</strong></td>
+                        <td>Acceso a datos bajo demanda</td>
+                        <td>✅ Notificar cambios en BD a todos los clientes al instante</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Inyección de Dependencias</strong></td>
+                        <td>Gestiona ciclo de vida de servicios</td>
+                        <td>✅ SignalR usa DI - Los Hubs reciben servicios inyectados</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Caching</strong></td>
+                        <td>Guarda datos para evitar recálculos</td>
+                        <td>✅ Invalidar caché y notificar a clientes de datos nuevos</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Info del Servidor / Ficheros</strong></td>
+                        <td>Se consulta cuando el cliente lo pide</td>
+                        <td>✅ Enviar métricas/cambios en archivos en tiempo real</td>
+                    </tr>
+                    <tr>
+                        <td><strong>CSRF / Seguridad</strong></td>
+                        <td>Protege peticiones HTTP</td>
+                        <td>✅ SignalR usa WebSockets con autenticación integrada</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Envío de Emails</strong></td>
+                        <td>Proceso asíncrono en background</td>
+                        <td>✅ Notificar al usuario cuando el email se envió</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Arquitectura básica -->
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+            <h4 class="mb-0">🏗️ Arquitectura</h4>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>Componentes principales:</h5>
+                    <ul>
+                        <li><strong>Hub</strong> - Clase C# en el servidor que expone métodos</li>
+                        <li><strong>Conexión</strong> - Canal persistente cliente-servidor</li>
+                        <li><strong>Grupos</strong> - Agrupar conexiones para broadcast selectivo</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h5>Transportes (automático):</h5>
+                    <ul>
+                        <li><strong>WebSockets</strong> - Más eficiente (preferido)</li>
+                        <li><strong>Server-Sent Events</strong> - Fallback</li>
+                        <li><strong>Long Polling</strong> - Último recurso</li>
+                    </ul>
+                </div>
+            </div>
+            <hr>
+            <div class="bg-light p-3 rounded">
+                <h6>Código mínimo en el servidor (Hub):</h6>
+                <pre class="mb-0"><code>public class ChatHub : Hub
+{
+    public async Task EnviarMensaje(string usuario, string mensaje)
+    {
+        // Enviar a TODOS los clientes conectados
+        await Clients.All.SendAsync("RecibirMensaje", usuario, mensaje);
+    }
+}</code></pre>
+            </div>
+            <div class="bg-light p-3 rounded mt-3">
+                <h6>Código mínimo en el cliente (JavaScript):</h6>
+                <pre class="mb-0"><code>const connection = new signalR.HubConnectionBuilder()
+    .withUrl("/chatHub")
+    .build();
+
+// Escuchar mensajes del servidor
+connection.on("RecibirMensaje", (usuario, mensaje) => {
+    console.log(`${usuario}: ${mensaje}`);
+});
+
+// Enviar mensaje al servidor
+connection.invoke("EnviarMensaje", "Juan", "Hola!");</code></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Demos -->
+    <div class="card mb-4">
+        <div class="card-header bg-warning">
+            <h4 class="mb-0">🎮 Demos en Vivo</h4>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100 border-primary">
+                        <div class="card-body text-center">
+                            <h1>💬</h1>
+                            <h5>Chat en Tiempo Real</h5>
+                            <p class="text-muted">Comunicación bidireccional: clientes envían mensajes, servidor los distribuye a todos</p>
+                            <a asp-page="/Chat" class="btn btn-primary">Ver Demo</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100 border-success">
+                        <div class="card-body text-center">
+                            <h1>📊</h1>
+                            <h5>Dashboard del Servidor</h5>
+                            <p class="text-muted">Server Push: el servidor envía métricas cada 2 segundos sin que el cliente las pida</p>
+                            <a asp-page="/Dashboard" class="btn btn-success">Ver Demo</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Casos de uso reales -->
+    <div class="card mb-4">
+        <div class="card-header bg-info text-white">
+            <h4 class="mb-0">💡 Casos de Uso Reales</h4>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3 text-center mb-3">
+                    <h2>💬</h2>
+                    <strong>Chat / Soporte</strong>
+                </div>
+                <div class="col-md-3 text-center mb-3">
+                    <h2>📈</h2>
+                    <strong>Dashboards</strong>
+                </div>
+                <div class="col-md-3 text-center mb-3">
+                    <h2>🔔</h2>
+                    <strong>Notificaciones</strong>
+                </div>
+                <div class="col-md-3 text-center mb-3">
+                    <h2>🎮</h2>
+                    <strong>Juegos Online</strong>
+                </div>
+                <div class="col-md-3 text-center mb-3">
+                    <h2>📝</h2>
+                    <strong>Edición Colaborativa</strong>
+                </div>
+                <div class="col-md-3 text-center mb-3">
+                    <h2>🛒</h2>
+                    <strong>Subastas/Stock</strong>
+                </div>
+                <div class="col-md-3 text-center mb-3">
+                    <h2>📍</h2>
+                    <strong>Tracking GPS</strong>
+                </div>
+                <div class="col-md-3 text-center mb-3">
+                    <h2>🖥️</h2>
+                    <strong>Monitoreo</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

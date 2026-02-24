@@ -1,0 +1,236 @@
+@page
+@model SignalR.Pages.DashboardModel
+@{
+    ViewData["Title"] = "Dashboard del Servidor";
+}
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <h2 class="text-center mb-4">?? Dashboard del Servidor</h2>
+            <div class="alert alert-success">
+                <strong>?? Demo de Server Push:</strong>
+                El servidor envía métricas automáticamente cada 2 segundos usando un <code>BackgroundService</code>.
+                <br>El cliente <strong>no hace polling</strong> - solo escucha con <code>connection.on("ReceiveMetrics", ...)</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- Métricas en Tiempo Real -->
+    <div class="row text-center">
+        <div class="col-md-3">
+            <div class="card p-4 shadow mb-3">
+                <h5>?? CPU</h5>
+                <h1 id="cpuValue" class="text-primary mb-2">0%</h1>
+                <div class="progress" style="height: 10px;">
+                    <div id="cpuProgress" class="progress-bar" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-4 shadow mb-3">
+                <h5>?? Memoria</h5>
+                <h1 id="ramValue" class="text-success mb-2">0%</h1>
+                <div class="progress" style="height: 10px;">
+                    <div id="ramProgress" class="progress-bar bg-success" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-4 shadow mb-3">
+                <h5>?? Disco</h5>
+                <h1 id="diskValue" class="text-warning mb-2">0%</h1>
+                <div class="progress" style="height: 10px;">
+                    <div id="diskProgress" class="progress-bar bg-warning" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-4 shadow mb-3">
+                <h5>?? Red</h5>
+                <h1 id="networkValue" class="text-info mb-2">0%</h1>
+                <div class="progress" style="height: 10px;">
+                    <div id="networkProgress" class="progress-bar bg-info" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de Alertas -->
+    <div class="row mt-3">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-danger text-white">
+                    <h6 class="mb-0">?? Alertas (Push automático)</h6>
+                </div>
+                <div class="card-body" style="height: 200px; overflow-y: auto;">
+                    <ul id="alertsList" class="list-unstyled mb-0">
+                        <li class="text-muted text-center">Sin alertas</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-secondary text-white">
+                    <h6 class="mb-0">?? Log de Conexión</h6>
+                </div>
+                <div class="card-body" style="height: 200px; overflow-y: auto;">
+                    <ul id="logList" class="list-unstyled mb-0">
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de código -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-dark text-white">
+                    <h6 class="mb-0">??? BackgroundService (ServerMonitorService.cs)</h6>
+                </div>
+                <div class="card-body bg-light">
+                    <pre class="mb-0" style="font-size: 0.8em;"><code>public class ServerMonitorService : BackgroundService
+{
+    private readonly IHubContext&lt;DashboardHub&gt; _hub;
+
+    protected override async Task ExecuteAsync(...)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            var cpu = GetCpuUsage();
+            var ram = GetRamUsage();
+            
+            // PUSH a todos los clientes suscritos
+            await _hub.Clients.Group("ActiveMonitors")
+                .SendAsync("ReceiveMetrics", cpu, ram, ...);
+            
+            await Task.Delay(2000);
+        }
+    }
+}</code></pre>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-dark text-white">
+                    <h6 class="mb-0">?? Cliente (JavaScript)</h6>
+                </div>
+                <div class="card-body bg-light">
+                    <pre class="mb-0" style="font-size: 0.8em;"><code>const connection = new signalR.HubConnectionBuilder()
+    .withUrl("/dashboardHub")
+    .build();
+
+// Solo escuchar - NO hay polling
+connection.on("ReceiveMetrics", (cpu, ram, disk, net) => {
+    document.getElementById("cpuValue").innerText = cpu + "%";
+    // ... actualizar UI
+});
+
+// Al conectar, unirse al grupo de monitoreo
+connection.start().then(() => {
+    connection.invoke("JoinMonitoring");
+});</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Comparativa Polling vs SignalR -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card border-warning">
+                <div class="card-header bg-warning">
+                    <h6 class="mb-0">? Polling vs SignalR</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-danger">? Con Polling (tradicional):</h6>
+                            <pre class="bg-light p-2"><code>setInterval(async () => {
+    const response = await fetch('/api/metrics');
+    const data = await response.json();
+    updateUI(data);
+}, 2000); // Petición cada 2 segundos</code></pre>
+                            <small class="text-muted">? Muchas peticiones HTTP, latencia, sobrecarga</small>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="text-success">? Con SignalR:</h6>
+                            <pre class="bg-light p-2"><code>connection.on("ReceiveMetrics", (data) => {
+    updateUI(data);
+});
+// ¡No hay intervalo! El servidor envía cuando quiere</code></pre>
+                            <small class="text-muted">? Una sola conexión, tiempo real, eficiente</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+<script>
+    "use strict";
+
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/dashboardHub")
+        .withAutomaticReconnect()
+        .build();
+
+    // Escuchar métricas del servidor (PUSH)
+    connection.on("ReceiveMetrics", function (cpu, ram, disk, network) {
+        updateMetric("cpu", cpu);
+        updateMetric("ram", ram);
+        updateMetric("disk", disk);
+        updateMetric("network", network);
+        addLog(`?? Métricas: CPU ${cpu}%, RAM ${ram}%, Disco ${disk}%, Red ${network}%`);
+    });
+
+    // Escuchar alertas
+    connection.on("ReceiveAlert", function (message) {
+        const list = document.getElementById("alertsList");
+        if (list.querySelector('.text-muted')) list.innerHTML = '';
+        
+        const li = document.createElement("li");
+        li.className = "alert alert-danger py-1 px-2 mb-1";
+        li.innerHTML = `<small>${message} - ${new Date().toLocaleTimeString()}</small>`;
+        list.insertBefore(li, list.firstChild);
+        
+        if (list.children.length > 5) list.removeChild(list.lastChild);
+    });
+
+    function updateMetric(name, value) {
+        document.getElementById(name + "Value").innerText = value + "%";
+        const progress = document.getElementById(name + "Progress");
+        progress.style.width = value + "%";
+        
+        progress.className = "progress-bar";
+        if (value >= 85) progress.classList.add("bg-danger");
+        else if (value >= 70) progress.classList.add("bg-warning");
+        else if (value >= 50) progress.classList.add("bg-primary");
+        else progress.classList.add("bg-success");
+    }
+
+    function addLog(message) {
+        const list = document.getElementById("logList");
+        const li = document.createElement("li");
+        li.innerHTML = `<small>${message}</small>`;
+        list.insertBefore(li, list.firstChild);
+        if (list.children.length > 10) list.removeChild(list.lastChild);
+    }
+
+    // Iniciar conexión
+    connection.start()
+        .then(() => {
+            addLog("? Conectado al servidor");
+            addLog("?? Esperando métricas del servidor...");
+        })
+        .catch(err => addLog("? Error: " + err));
+
+    connection.onreconnecting(() => addLog("?? Reconectando..."));
+    connection.onreconnected(() => addLog("? Reconectado"));
+    connection.onclose(() => addLog("? Conexión cerrada"));
+</script>

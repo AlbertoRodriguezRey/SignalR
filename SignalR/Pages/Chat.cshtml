@@ -1,0 +1,272 @@
+@page
+@model SignalR.Pages.ChatModel
+@{
+    ViewData["Title"] = "Chat en Tiempo Real";
+}
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <h2 class="text-center mb-4">?? Chat en Tiempo Real</h2>
+            <div class="alert alert-info">
+                <strong>?? Demo de Comunicación Bidireccional:</strong>
+                <ul class="mb-0 mt-2">
+                    <li><strong>Cliente ? Servidor:</strong> <code>connection.invoke("SendMessage", ...)</code></li>
+                    <li><strong>Servidor ? Clientes:</strong> <code>Clients.All.SendAsync("ReceiveMessage", ...)</code></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Panel de usuarios conectados -->
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">?? Usuarios</h5>
+                </div>
+                <div class="card-body">
+                    <ul id="userList" class="list-group list-group-flush">
+                        <li class="list-group-item text-muted">Ningún usuario conectado</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card mt-3">
+                <div class="card-header bg-secondary text-white">
+                    <h6 class="mb-0">? Estado</h6>
+                </div>
+                <div class="card-body">
+                    <p class="mb-1">
+                        <strong>Conexión:</strong>
+                        <span id="connectionStatus" class="badge bg-warning">Desconectado</span>
+                    </p>
+                    <p class="mb-0">
+                        <strong>Usuario:</strong>
+                        <span id="currentUser">-</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel de chat -->
+        <div class="col-md-9">
+            <div class="card">
+                <div class="card-header bg-success text-white d-flex justify-content-between">
+                    <h5 class="mb-0">?? Mensajes</h5>
+                    <small id="typingIndicator"></small>
+                </div>
+                <div class="card-body" id="messagesContainer" style="height: 400px; overflow-y: auto; background-color: #f8f9fa;">
+                    <ul id="messagesList" class="list-unstyled mb-0">
+                    </ul>
+                </div>
+                <div class="card-footer">
+                    <!-- Formulario de login -->
+                    <div id="loginForm" class="input-group">
+                        <input type="text" id="usernameInput" class="form-control" placeholder="Tu nombre..." />
+                        <button class="btn btn-primary" id="joinBtn">Unirse al Chat</button>
+                    </div>
+
+                    <!-- Formulario de mensaje (oculto inicialmente) -->
+                    <div id="messageForm" style="display: none;">
+                        <div class="input-group">
+                            <input type="text" id="messageInput" class="form-control" placeholder="Escribe un mensaje..." />
+                            <button class="btn btn-success" id="sendBtn">Enviar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de código -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-dark text-white">
+                    <h6 class="mb-0">??? Código del Servidor (ChatHub.cs)</h6>
+                </div>
+                <div class="card-body bg-light">
+                    <pre class="mb-0" style="font-size: 0.85em;"><code>public class ChatHub : Hub
+{
+    public async Task SendMessage(string user, string msg)
+    {
+        // Envía a TODOS los clientes
+        await Clients.All
+            .SendAsync("ReceiveMessage", user, msg);
+    }
+
+    public async Task JoinChat(string username)
+    {
+        // Guarda usuario y notifica a todos
+        await Clients.All
+            .SendAsync("ReceiveMessage", 
+                "Sistema", $"{username} se unió");
+    }
+}</code></pre>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-dark text-white">
+                    <h6 class="mb-0">?? Código del Cliente (JavaScript)</h6>
+                </div>
+                <div class="card-body bg-light">
+                    <pre class="mb-0" style="font-size: 0.85em;"><code>// 1. Crear conexión
+const connection = new signalR.HubConnectionBuilder()
+    .withUrl("/chatHub")
+    .build();
+
+// 2. Escuchar mensajes del servidor
+connection.on("ReceiveMessage", (user, msg) => {
+    // Mostrar mensaje en pantalla
+});
+
+// 3. Enviar mensaje al servidor
+connection.invoke("SendMessage", "Juan", "Hola");</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+<script>
+    "use strict";
+
+    let username = "";
+
+    // 1. Crear conexión al Hub
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/chatHub")
+        .withAutomaticReconnect()
+        .build();
+
+    // 2. Escuchar mensajes del servidor
+    connection.on("ReceiveMessage", function (user, message) {
+        const li = document.createElement("li");
+        li.className = "mb-2 p-2 rounded";
+        
+        if (user === "Sistema") {
+            li.className += " bg-light text-center text-muted fst-italic";
+            li.innerHTML = `<small>${message}</small>`;
+        } else if (user === username) {
+            li.className += " bg-primary bg-opacity-10 text-end";
+            li.innerHTML = `<strong class="text-primary">${user}:</strong> ${message}`;
+        } else {
+            li.className += " bg-success bg-opacity-10";
+            li.innerHTML = `<strong class="text-success">${user}:</strong> ${message}`;
+        }
+        
+        document.getElementById("messagesList").appendChild(li);
+        document.getElementById("messagesContainer").scrollTop = 
+            document.getElementById("messagesContainer").scrollHeight;
+    });
+
+    // 3. Actualizar lista de usuarios
+    connection.on("UpdateUserList", function (users) {
+        const list = document.getElementById("userList");
+        list.innerHTML = "";
+        
+        if (users.length === 0) {
+            list.innerHTML = '<li class="list-group-item text-muted">Ningún usuario</li>';
+            return;
+        }
+        
+        users.forEach(u => {
+            const li = document.createElement("li");
+            li.className = "list-group-item d-flex justify-content-between align-items-center";
+            li.innerHTML = `${u} <span class="badge bg-success">?</span>`;
+            list.appendChild(li);
+        });
+    });
+
+    // 4. Indicador de escritura
+    connection.on("UserIsTyping", function (user) {
+        const indicator = document.getElementById("typingIndicator");
+        indicator.textContent = `${user} está escribiendo...`;
+        setTimeout(() => indicator.textContent = "", 2000);
+    });
+
+    // 5. Manejar estado de conexión
+    connection.onreconnecting(() => {
+        document.getElementById("connectionStatus").textContent = "Reconectando...";
+        document.getElementById("connectionStatus").className = "badge bg-warning";
+    });
+
+    connection.onreconnected(() => {
+        document.getElementById("connectionStatus").textContent = "Conectado";
+        document.getElementById("connectionStatus").className = "badge bg-success";
+        if (username) connection.invoke("JoinChat", username);
+    });
+
+    connection.onclose(() => {
+        document.getElementById("connectionStatus").textContent = "Desconectado";
+        document.getElementById("connectionStatus").className = "badge bg-danger";
+    });
+
+    // === EVENTOS DE UI ===
+
+    // Unirse al chat
+    document.getElementById("joinBtn").addEventListener("click", async () => {
+        const input = document.getElementById("usernameInput");
+        username = input.value.trim();
+        
+        if (!username) {
+            alert("Ingresa un nombre");
+            return;
+        }
+
+        try {
+            await connection.invoke("JoinChat", username);
+            
+            document.getElementById("loginForm").style.display = "none";
+            document.getElementById("messageForm").style.display = "block";
+            document.getElementById("currentUser").textContent = username;
+            document.getElementById("messageInput").focus();
+        } catch (err) {
+            alert("Error: " + err);
+        }
+    });
+
+    // Enviar mensaje
+    document.getElementById("sendBtn").addEventListener("click", async () => {
+        const input = document.getElementById("messageInput");
+        const message = input.value.trim();
+        
+        if (message) {
+            await connection.invoke("SendMessage", username, message);
+            input.value = "";
+        }
+    });
+
+    // Enviar con Enter
+    document.getElementById("messageInput").addEventListener("keypress", (e) => {
+        if (e.key === "Enter") document.getElementById("sendBtn").click();
+    });
+
+    document.getElementById("usernameInput").addEventListener("keypress", (e) => {
+        if (e.key === "Enter") document.getElementById("joinBtn").click();
+    });
+
+    // Indicador de escritura
+    let typingTimeout;
+    document.getElementById("messageInput").addEventListener("input", () => {
+        clearTimeout(typingTimeout);
+        connection.invoke("UserTyping", username);
+        typingTimeout = setTimeout(() => {}, 1000);
+    });
+
+    // 6. Iniciar conexión
+    connection.start()
+        .then(() => {
+            document.getElementById("connectionStatus").textContent = "Conectado";
+            document.getElementById("connectionStatus").className = "badge bg-success";
+        })
+        .catch(err => {
+            document.getElementById("connectionStatus").textContent = "Error";
+            document.getElementById("connectionStatus").className = "badge bg-danger";
+            console.error(err);
+        });
+</script>
